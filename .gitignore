@@ -1,0 +1,62 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Go build and test artifacts
+bin/
+build/
+coverage.out
+*.coverprofile
+*.test
+*.prof
+.gocache/
+.codex-gocache/
+
+# Node dependencies and frontend output
+node_modules/
+web/dashboard/node_modules/
+web/dashboard/dist/
+dist/
+coverage/
+.vite/
+
+# Local databases and runtime state
+*.db
+*.sqlite
+*.sqlite3
+tmp/
+temp/
+.tmp/
+
+# Docker and local infrastructure state
+.docker/
+docker-data/
+postgres-data/
+redis-data/
+
+# Editor, OS, and tooling state
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Local Codex runtime files
+.codex/sessions/
+.codex/logs/
+.codex/tmp/

@@ -1,0 +1,27 @@
+# Example Codex project config.
+# Adjust for your local environment and plan.
+
+[profiles.explorer]
+# Use for read-only mapping and planning.
+sandbox_mode = "read-only"
+approval_policy = "on-request"
+
+[profiles.builder]
+# Use for implementation in isolated worktrees.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+
+[profiles.security]
+# Use for security review and tests.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+
+[profiles.demo]
+# Use for demo scripts and mock data.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+
+# Add MCP servers here when available, for example Linear, GitHub, Google Docs, or internal documentation.
+# [mcp_servers.linear]
+# command = "npx"
+# args = ["-y", "linear-mcp-server"]

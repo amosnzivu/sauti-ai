@@ -74,6 +74,21 @@ function demoCase(input, index) {
 
 const cases = [
   {
+    id: 'ss_conv_000',
+    publicCaseId: 'SS-2026-0100',
+    channel: 'sms',
+    region: 'Upper Nile',
+    location: 'Malakal water distribution point',
+    status: 'confirmed',
+    riskScore: 91,
+    summary: 'Urgent water distribution rumor is drawing a crowd and raising pressure on women and displaced families.',
+    originalText: 'People at the Malakal water point heard only one block will receive water today. A crowd is forming, women are being pushed in the queue, and youth leaders are asking everyone to come now.',
+    explanation: 'AI marked this critical because the report combines four escalation signals: an essential-service rumor, a crowd forming in a constrained queue, pressure on women and displaced households, and mobilizing language asking people to gather immediately. The text does not confirm violence, so the safest action is rapid verification and calm queue guidance rather than accusation.',
+    recommendedAction: 'Verify the distribution plan with water committee and NGO focal points, ask trusted women and youth leaders to reduce queue pressure, and send a short neutral update by SMS and voice.',
+    categories: ['water_access', 'rumor', 'crowd_pressure', 'vulnerable_groups', 'urgent_verification'],
+    assignedTeam: 'Malakal water and protection focal team'
+  },
+  {
     id: 'ss_conv_001',
     publicCaseId: 'SS-2026-0101',
     channel: 'sms',
@@ -646,13 +661,6 @@ function App() {
         .sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0)),
     [liveCases]
   );
-  const whatsappCases = useMemo(
-    () =>
-      liveCases
-        .filter((item) => item.channel === 'whatsapp')
-        .sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0)),
-    [liveCases]
-  );
   const stats = useMemo(
     () => [
       {
@@ -677,13 +685,6 @@ function App() {
         detail: 'Needs review'
       },
       {
-        label: 'WhatsApp cases',
-        value: whatsappCases.length,
-        icon: Smartphone,
-        tone: 'text-lagoon',
-        detail: 'Demo channel'
-      },
-      {
         label: 'Broadcasts',
         value: 1,
         icon: RadioTower,
@@ -691,7 +692,7 @@ function App() {
         detail: broadcast.status
       }
     ],
-    [broadcast.status, highRiskCases.length, liveCases.length, whatsappCases.length]
+    [broadcast.status, highRiskCases.length, liveCases]
   );
 
   async function loadReports() {
@@ -955,7 +956,7 @@ function App() {
             </div>
           </header>
 
-          <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <section className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {stats.map((stat) => (
               <Metric key={stat.label} stat={stat} />
             ))}
@@ -963,22 +964,14 @@ function App() {
 
           {activeView === 'overview' ? (
             <>
-              <section className="mt-5 grid gap-5 xl:grid-cols-2">
+              <section className="mt-5">
                 <DemoCaseSpotlight
-                  title="High-risk cases"
-                  subtitle="Critical and high cases ready for mediator review"
+                  title="High-risk sample cases"
+                  subtitle="Critical and high demo cases with AI explanations for mediator review"
                   casesData={highRiskCases}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
                   emptyText="No high-risk cases yet."
-                />
-                <DemoCaseSpotlight
-                  title="WhatsApp cases"
-                  subtitle="Omnichannel demo reports received through WhatsApp"
-                  casesData={whatsappCases}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  emptyText="No WhatsApp cases yet."
                 />
               </section>
 
@@ -1302,7 +1295,7 @@ function DemoCaseSpotlight({ title, subtitle, casesData, selectedId, onSelect, e
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`grid gap-3 px-4 py-3 text-left transition sm:grid-cols-[72px_1fr] ${
+              className={`grid gap-3 px-4 py-4 text-left transition sm:grid-cols-[72px_1fr] ${
                 selectedId === item.id ? 'bg-ink text-white' : 'hover:bg-ink/[0.03]'
               }`}
             >
@@ -1319,6 +1312,18 @@ function DemoCaseSpotlight({ title, subtitle, casesData, selectedId, onSelect, e
                 <p className={`mt-1 text-sm leading-6 ${selectedId === item.id ? 'text-white/72' : 'text-ink/70'}`}>
                   {item.summary}
                 </p>
+                <div className={`mt-3 rounded border px-3 py-2 ${
+                  selectedId === item.id ? 'border-white/15 bg-white/10' : 'border-marigold/30 bg-marigold/10'
+                }`}>
+                  <p className={`text-xs font-semibold uppercase tracking-[0.14em] ${
+                    selectedId === item.id ? 'text-white/65' : 'text-ink/55'
+                  }`}>
+                    AI explanation
+                  </p>
+                  <p className={`mt-1 text-sm leading-6 ${selectedId === item.id ? 'text-white/76' : 'text-ink/72'}`}>
+                    {item.explanation}
+                  </p>
+                </div>
                 <p className={`mt-2 text-xs ${selectedId === item.id ? 'text-white/60' : 'text-ink/55'}`}>
                   {item.region} - {item.status.replaceAll('_', ' ')}
                 </p>

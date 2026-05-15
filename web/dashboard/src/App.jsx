@@ -38,12 +38,83 @@ function riskLevelFromScore(score) {
   return 'low';
 }
 
+const conflictCategories = [
+  {
+    id: 'essential_services',
+    label: 'Essential services and aid access',
+    description: 'Water, food, nutrition, health services, and aid registration pressure.',
+    tags: ['water_access', 'food_access', 'food_insecurity', 'humanitarian_access', 'aid_registration', 'nutrition', 'health_access', 'service_disruption', 'queue_dispute']
+  },
+  {
+    id: 'movement_displacement',
+    label: 'Displacement and safe movement',
+    description: 'Return routes, transit sites, flooding, transport access, and movement information.',
+    tags: ['displacement', 'safe_return', 'returnee_support', 'new_arrivals', 'safe_movement', 'transport_access', 'transport_information', 'route_status', 'movement_restriction', 'flooding']
+  },
+  {
+    id: 'resource_livelihood',
+    label: 'Resource and livelihood disputes',
+    description: 'Land, livestock, grazing, fishing, farmer-herder, and livelihood access disputes.',
+    tags: ['resource_dispute', 'land_use_dispute', 'cattle_migration', 'cattle', 'farmer_herder', 'livestock_dispute', 'livelihood_access', 'mediation_needed']
+  },
+  {
+    id: 'market_economic',
+    label: 'Market and economic pressure',
+    description: 'Market access, food prices, trader accusations, and perceived unfairness.',
+    tags: ['market_tension', 'market_access', 'food_prices', 'fairness_concern', 'community_trust']
+  },
+  {
+    id: 'protection_health',
+    label: 'Protection and public health',
+    description: 'Protection concerns, women safety, disease rumors, and vulnerable-group risk.',
+    tags: ['protection', 'women_safety', 'vulnerable_groups', 'cholera_risk', 'water_safety', 'health_information', 'public_health_fear', 'caregiver_anxiety', 'privacy_risk']
+  },
+  {
+    id: 'rumor_information',
+    label: 'Rumor and information integrity',
+    description: 'Rumor spread, conflicting updates, and cases needing verified public information.',
+    tags: ['rumor', 'rumor_spread', 'verified_information', 'early_warning', 'crowd_pressure', 'rising_tension', 'crowding', 'access_risk', 'youth_mobilization', 'urgent_verification']
+  }
+];
+
+function conflictCategoryFor(categories = []) {
+  const normalized = new Set(categories.map((category) => category.toLowerCase()));
+  return (
+    conflictCategories.find((category) => category.tags.some((tag) => normalized.has(tag))) ??
+    conflictCategories[conflictCategories.length - 1]
+  );
+}
+
+function groupCasesByConflictCategory(items) {
+  const groups = conflictCategories
+    .map((category) => ({
+      ...category,
+      cases: items.filter((item) => item.conflictCategory?.id === category.id)
+    }))
+    .filter((category) => category.cases.length > 0);
+
+  const knownIds = new Set(conflictCategories.map((category) => category.id));
+  const uncategorized = items.filter((item) => !knownIds.has(item.conflictCategory?.id));
+  if (uncategorized.length > 0) {
+    groups.push({
+      id: 'other',
+      label: 'Other community signals',
+      description: 'Cases that need review but do not match a primary category yet.',
+      cases: uncategorized
+    });
+  }
+
+  return groups;
+}
+
 function demoCase(input, index) {
   const riskLevel = riskLevelFromScore(input.riskScore);
   const urgency = riskLevel === 'critical' ? 'critical' : riskLevel === 'high' ? 'high' : riskLevel === 'medium' ? 'medium' : 'low';
   const time = input.time || `0${8 + (index % 4)}:${String(10 + index).padStart(2, '0')}`;
+  const conflictCategory = input.conflictCategory || conflictCategoryFor(input.categories ?? []);
   return {
     ...input,
+    conflictCategory,
     riskLevel,
     urgency,
     reporter: input.reporter || `Anonymous reporter SS-${String(index + 1).padStart(2, '0')}`,
@@ -593,6 +664,8 @@ const fallbackMessages = Object.fromEntries(
 function mapReportToCase(item) {
   const risk = item.risk_assessment ?? {};
   const location = risk.location_mentions?.[0] || item.location_hint || item.category || 'Reported location';
+  const categories = risk.categories?.length ? risk.categories : [item.category || 'community_signal'];
+  const conflictCategory = conflictCategoryFor(categories);
   return {
     id: item.conversation_id,
     reportId: item.id,
@@ -612,7 +685,8 @@ function mapReportToCase(item) {
     summary: item.summary || item.original_text,
     originalText: item.original_text,
     explanation: risk.explanation || 'No risk explanation was returned yet.',
-    categories: risk.categories?.length ? risk.categories : [item.category || 'community_signal'],
+    categories,
+    conflictCategory,
     timeline: [
       {
         time: new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -1308,6 +1382,7 @@ function DemoCaseSpotlight({ title, subtitle, casesData, selectedId, onSelect, e
                   <p className="font-medium">{item.publicCaseId}</p>
                   <ChannelPill channel={item.channel} />
                   <RiskPill level={item.riskLevel} />
+                  <CategoryPill category={item.conflictCategory} />
                 </div>
                 <p className={`mt-1 text-sm leading-6 ${selectedId === item.id ? 'text-white/72' : 'text-ink/70'}`}>
                   {item.summary}
@@ -1392,39 +1467,59 @@ function AIHistoricalPanel({ selectedCase }) {
 
 function CaseList({ casesData, selectedId, onSelect }) {
   const list = casesData.length > 0 ? casesData : cases;
+  const groupedCases = groupCasesByConflictCategory(list);
   return (
     <section className="rounded border border-ink/10 bg-white shadow-panel">
-      <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3">
-        <h3 className="font-semibold">Active cases</h3>
-        <StatusPill label="Live queue" tone="bg-moss text-white" />
+      <div className="flex flex-col gap-2 border-b border-ink/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="font-semibold">Cases by major conflict category</h3>
+          <p className="mt-1 text-sm text-ink/60">Each case is grouped by the strongest AI category signal.</p>
+        </div>
+        <StatusPill label={`${groupedCases.length} categories`} tone="bg-moss text-white" />
       </div>
       <div className="grid divide-y divide-ink/10">
-        {list.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelect(item.id)}
-            className={`grid gap-2 px-4 py-4 text-left transition md:grid-cols-[1fr_auto] ${
-              selectedId === item.id ? 'bg-lagoon/10' : 'hover:bg-ink/[0.03]'
-            }`}
-          >
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-medium">{item.publicCaseId}</p>
-                <RiskPill level={item.riskLevel} />
-                <ChannelPill channel={item.channel} />
-              </div>
-              <p className="mt-1 text-sm text-ink/70">{item.summary}</p>
-              <div className="mt-3 h-2 overflow-hidden rounded bg-ink/10">
-                <div className="h-full rounded bg-ink" style={{ width: `${item.progress ?? 0}%` }} />
+        {groupedCases.map((group) => (
+          <div key={group.id}>
+            <div className="border-b border-ink/10 bg-field px-4 py-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h4 className="font-medium">{group.label}</h4>
+                  <p className="mt-1 text-sm leading-5 text-ink/65">{group.description}</p>
+                </div>
+                <StatusPill label={`${group.cases.length} cases`} tone="bg-white text-ink ring-1 ring-ink/10" />
               </div>
             </div>
-            <div className="text-sm text-ink/60 md:text-right">
-              <p>{item.location}</p>
-              <p>{item.status.replaceAll('_', ' ')}</p>
-              <p>{item.reporter}</p>
+            <div className="grid divide-y divide-ink/10">
+              {group.cases.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelect(item.id)}
+                  className={`grid gap-2 px-4 py-4 text-left transition md:grid-cols-[1fr_auto] ${
+                    selectedId === item.id ? 'bg-lagoon/10' : 'hover:bg-ink/[0.03]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium">{item.publicCaseId}</p>
+                      <RiskPill level={item.riskLevel} />
+                      <ChannelPill channel={item.channel} />
+                      <CategoryPill category={item.conflictCategory} />
+                    </div>
+                    <p className="mt-1 text-sm text-ink/70">{item.summary}</p>
+                    <div className="mt-3 h-2 overflow-hidden rounded bg-ink/10">
+                      <div className="h-full rounded bg-ink" style={{ width: `${item.progress ?? 0}%` }} />
+                    </div>
+                  </div>
+                  <div className="text-sm text-ink/60 md:text-right">
+                    <p>{item.location}</p>
+                    <p>{item.status.replaceAll('_', ' ')}</p>
+                    <p>{item.reporter}</p>
+                  </div>
+                </button>
+              ))}
             </div>
-          </button>
+          </div>
         ))}
       </div>
     </section>
@@ -1812,6 +1907,9 @@ function CaseBoard({ casesData, selectedId, onSelect, onUpdateWorkflow }) {
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-medium">{item.publicCaseId}</p>
                           <RiskPill level={item.riskLevel} />
+                        </div>
+                        <div className="mt-2">
+                          <CategoryPill category={item.conflictCategory} />
                         </div>
                         <p className="mt-2 text-sm leading-5 text-ink/70">{item.summary}</p>
                         <p className="mt-2 text-xs text-ink/55">{item.assignedTeam || 'Unassigned'}</p>
@@ -2335,6 +2433,10 @@ function RiskPill({ level }) {
 
 function ChannelPill({ channel }) {
   return <StatusPill label={channel} tone="bg-lagoon/10 text-lagoon" />;
+}
+
+function CategoryPill({ category }) {
+  return <StatusPill label={category?.label ?? 'Other community signals'} tone="bg-ink/5 text-ink" />;
 }
 
 function DeliveryPill({ status }) {
